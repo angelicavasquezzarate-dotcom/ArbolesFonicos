@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espécimen expandido del yarumo — Árboles Fónicos</title>
+  <meta name="description" content="Experiencia interactiva 3D y sonora del yarumo (Cecropia peltata) y su red de escuchas multiespecie — Árboles Fónicos." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#0f1d17; --panel:rgba(12,23,18,.93); --border:rgba(218,236,225,.14); --text:#edf5ef; --muted:#9ab2a3; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:'DM Sans',system-ui,sans-serif; }
+    .serif { font-family:'Cormorant Garamond',Georgia,serif; }
+    .mono { font-family:'IBM Plex Mono',monospace; }
+    #stage { position:fixed; inset:0; }
+    #labels { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+    .node-label { position:absolute; transform:translate(-50%,-115%); pointer-events:auto; background:rgba(11,22,17,.86); border:1px solid rgba(255,255,255,.14); color:#ecf4ee; font-size:11px; padding:2px 7px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:opacity .18s; }
+    .node-label.sel { border-color:rgba(255,255,255,.65); font-weight:600; }
+    .topbar { position:fixed; top:0; left:0; right:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; background:linear-gradient(180deg,rgba(9,18,14,.92),rgba(9,18,14,0)); pointer-events:none; }
+    .topbar > * { pointer-events:auto; }
+    .btn { background:var(--panel); border:1px solid var(--border); color:var(--text); border-radius:999px; padding:6px 12px; font-size:12px; cursor:pointer; }
+    .btn:hover { border-color:rgba(255,255,255,.35); }
+    .btn.active { background:rgba(82,183,122,.22); border-color:#52b77a; color:#d8ffe6; }
+    .legend { position:fixed; top:66px; left:16px; z-index:18; background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:10px 12px; font-size:12px; display:flex; flex-direction:column; gap:6px; }
+    .legend button { background:transparent; border:1px solid transparent; color:var(--text); text-align:left; font-size:12px; padding:4px 6px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:7px; }
+    .legend button.active { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.2); }
+    .dot { width:8px; height:8px; border-radius:50%; display:inline-block; flex:none; }
+    .drawer { position:fixed; top:66px; right:16px; bottom:120px; width:min(352px,calc(100vw - 32px)); z-index:18; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:14px 16px; overflow:auto; display:flex; flex-direction:column; gap:10px; }
+    .dock-wrap { position:fixed; left:16px; right:16px; bottom:14px; z-index:20; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+    .panel-pop { pointer-events:auto; margin:0 auto; width:min(960px,100%); max-height:46vh; overflow:auto; background:rgba(12,23,18,.96); border:1px solid var(--border); border-radius:16px; padding:14px 16px; display:none; flex-direction:column; gap:12px; }
+    .panel-pop.open { display:flex; }
+    .dock { pointer-events:auto; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:10px 14px; display:flex; flex-direction:column; gap:8px; }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:space-between; }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+    .mix-row { display:flex; align-items:center; justify-content:space-between; gap:10px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09); border-radius:10px; padding:6px 10px; font-size:12px; }
+    input[type="range"] { accent-color:#52b77a; cursor:pointer; }
+    .rel-btn { width:100%; text-align:left; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--text); border-radius:10px; padding:7px 9px; font-size:12px; cursor:pointer; }
+    .rel-btn:hover { background:rgba(255,255,255,.09); }
+    .modal-bg { position:fixed; inset:0; z-index:40; background:rgba(5,11,8,.78); display:none; align-items:center; justify-content:center; padding:18px; }
+    .modal-bg.open { display:flex; }
+    .modal { width:min(780px,100%); max-height:86vh; overflow:auto; background:#0d1a14; border:1px solid var(--border); border-radius:18px; padding:20px 22px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
+    td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,.08); vertical-align:top; }
+    td:first-child { color:var(--muted); width:34%; }
+  </style>
+</head>
+<body>
+  <div id="stage" aria-label="Escena tridimensional interactiva del yarumo y su red de escuchas"></div>
+  <div id="labels"></div>
+
+  <header class="topbar">
+    <div>
+      <div class="serif" style="font-size:22px;font-weight:600;line-height:1.1">Espécimen expandido del yarumo</div>
+      <div style="font-size:11px;color:var(--muted)">Cecropia peltata · Árboles Fónicos · Parque Explora</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn" id="btn-editorial">El árbol · Escuchar</button>
+      <button class="btn" id="btn-lidar">Ver adentro (LiDAR)</button>
+      <button class="btn" id="btn-pasado">Otro pasado posible</button>
+      <button class="btn" id="btn-sound">Activar sonido</button>
+    </div>
+  </header>
+
+  <aside class="legend" id="legend" aria-label="Leyenda de categorías"></aside>
+  <aside class="drawer" id="drawer" aria-label="Ficha de escucha del ser seleccionado"></aside>
+
+  <div class="dock-wrap">
+    <section class="panel-pop" id="filters-panel" aria-label="Filtros"></section>
+    <section class="panel-pop" id="mixer-panel" aria-label="Mezcla"></section>
+    <footer class="dock" id="dock"></footer>
+  </div>
+
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
+        <div class="serif" style="font-size:24px;font-weight:600">El árbol · Escuchar el yarumo</div>
+        <button class="btn" id="btn-close-modal">Cerrar</button>
+      </div>
+      <div id="modal-body" style="font-size:14px;line-height:1.6;color:#d8e6dd"></div>
+    </div>
+  </div>
+
+  <script id="yarumo-data" type="application/json">{"SERES":[{"id":"yarumo","nombre":"Yarumo","sci":"Cecropia peltata","grupo":"centro","krause":"biofonia","zona":"tronco","lugar":"dentro","tipoSilueta":"yarumo","tipoOnda":"trunk_lines","tipoSonidoSintetizado":"yarumo","archivoAudio":"","tipoDato":"Dato","icono":"tree","x":403,"y":380,"pos3d":[0,0.92,0.18],"escala":1.4,"desde":0,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"Árbol pionero de vida corta y tallo hueco. Este yarumo macho tiene unos quince años y crece en dos ejes desde que una poda lo hizo reiterarse.","sonido":"La madera del tronco con el viento"},{"id":"hormigas","nombre":"Hormigas Azteca","sci":"Azteca sp.","grupo":"habitante","krause":"biofonia","zona":"tronco","lugar":"dentro","tipoSilueta":"hormigas","tipoOnda":"trunk_lines","tipoSonidoSintetizado":"hormigas","archivoAudio":"","tipoDato":"Dato","icono":"ant","x":488,"y":450,"pos3d":[1.12,2.55,0.42],"escala":0.72,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"Viven dentro del tallo hueco y lo defienden de herbívoros y enredaderas. El árbol las alimenta con cuerpos müllerianos, pequeñas perlas que brotan en la base de cada hoja.","sonido":"La colonia moviéndose dentro de la madera"},{"id":"hongos","nombre":"Hongos de las raíces","sci":"Entre ellos, Geastrum","grupo":"habitante","krause":"geofonia","krauseNota":"categoría por confirmar","zona":"raices","lugar":"dentro","tipoSilueta":"hongos","tipoOnda":"subsoil_roots","tipoSonidoSintetizado":"hongos","archivoAudio":"","tipoDato":"Dato","icono":"fungus","x":300,"y":690,"pos3d":[-2.15,-1.55,1.3],"escala":0.88,"desde":0,"hasta":3,"pasado":false,"lluvias":true,"act":["amanecer","dia","atardecer","noche"],"texto":"Se asocian a las raíces finas y mueven agua y nutrientes entre el suelo y el árbol. Geastrum saca sus cuerpos fructíferos con las lluvias."},{"id":"suelo","nombre":"Vida del suelo","sci":"Colémbolos, lombrices, larvas, cucarachas","grupo":"habitante","krause":"geofonia","krauseNota":"categoría por confirmar","zona":"suelo","lugar":"fuera","tipoSilueta":"suelo","tipoOnda":"subsoil_roots","tipoSonidoSintetizado":"suelo","archivoAudio":"","tipoDato":"Dato","icono":"bug","x":515,"y":700,"pos3d":[2.25,-1.65,-0.95],"escala":0.92,"desde":0,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"Descomponen la hojarasca que el yarumo deja caer todo el año y construyen el suelo que lo sostiene."},{"id":"agua","nombre":"El agua de abajo","sci":"El humedal que persiste","grupo":"campo","krause":"geofonia","zona":"agua","lugar":"fuera","tipoSilueta":"agua","tipoOnda":"subsoil_roots","tipoSonidoSintetizado":"agua","archivoAudio":"","tipoDato":"Dato","icono":"drop","x":403,"y":845,"pos3d":[0,-3.45,0.85],"escala":1.32,"desde":0,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"La Sala Abierta está por debajo del nivel del agua subterránea y el parque bombea agua para que no se inunde. El humedal que fue sigue aquí, bajo el suelo."},{"id":"lluvia","nombre":"Lluvia","sci":"Dos temporadas de lluvias al año","grupo":"campo","krause":"geofonia","zona":"aire","lugar":"fuera","tipoSilueta":"lluvia","tipoOnda":"air_sphere","tipoSonidoSintetizado":"lluvia","archivoAudio":"","tipoDato":"Dato","icono":"rain","x":115,"y":95,"pos3d":[-4.55,8.2,-1.1],"escala":1.26,"desde":0,"hasta":3,"pasado":false,"lluvias":true,"act":["amanecer","dia","atardecer","noche"],"texto":"Golpea las hojas grandes del yarumo, despierta a los hongos y a las ranas y recarga la humedad del suelo.","sonido":"Gotas golpeando sobre las hojas del yarumo"},{"id":"viento","nombre":"Viento","sci":"Corrientes del valle","grupo":"campo","krause":"geofonia","zona":"aire","lugar":"fuera","tipoSilueta":"viento","tipoOnda":"air_sphere","tipoSonidoSintetizado":"viento","archivoAudio":"","tipoDato":"Dato","icono":"wind","x":175,"y":165,"pos3d":[-3.6,7.15,-2.55],"escala":1.22,"desde":0,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"Mueve la copa, hace rozar las hojas grandes y lleva los cantos, el polen y los aromas a través del jardín.","sonido":"Ráfagas de aire atravesando la copa"},{"id":"bichofue","nombre":"Bichofué","sci":"Pitangus sulphuratus","grupo":"huesped","krause":"biofonia","zona":"copa","lugar":"dentro","tipoSilueta":"bichofue","tipoOnda":"air_sphere","tipoSonidoSintetizado":"bichofue","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":560,"y":72,"pos3d":[2.55,8.45,0.9],"escala":1.14,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer"],"texto":"Usa la copa como percha y vigía. El canto del bichofué es una de las huellas sonoras de la Sala Abierta.","sonido":"El canto del bichofué en el amanecer de la copa"},{"id":"azulejo","nombre":"Azulejo","sci":"Thraupis episcopus","grupo":"huesped","krause":"biofonia","zona":"copa","lugar":"dentro","tipoSilueta":"azulejo","tipoOnda":"air_sphere","tipoSonidoSintetizado":"azulejo","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":495,"y":58,"pos3d":[1.25,8.35,-1.15],"escala":0.94,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer"],"texto":"Recorre las ramas altas del yarumo, come sus frutos y lleva las semillas a otros lugares del parque.","sonido":"Trinos cortos del azulejo entre las hojas"},{"id":"siriri","nombre":"Sirirí","sci":"Tyrannus melancholicus","grupo":"huesped","krause":"biofonia","zona":"copa","lugar":"dentro","tipoSilueta":"siriri","tipoOnda":"air_sphere","tipoSonidoSintetizado":"siriri","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":340,"y":66,"pos3d":[-1.4,8.42,0.72],"escala":1,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer"],"texto":"Se posa en lo más alto de la copa como vigía, come sus frutos y lleva las semillas a otros puntos del valle.","sonido":"Llamado agudo y vibrante del sirirí en lo alto"},{"id":"pigua","nombre":"Pigua","sci":"Daptrius chimachima","grupo":"huesped","krause":"biofonia","zona":"copa","lugar":"fuera","tipoSilueta":"pigua","tipoOnda":"air_sphere","tipoSonidoSintetizado":"pigua","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":150,"y":250,"pos3d":[-4.1,6.2,1.5],"escala":1.2,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["dia"],"texto":"Rapaz que visita el árbol con frecuencia. Su llamado forma parte de la huella sonora de la Sala Abierta."},{"id":"murcielagos","nombre":"Murciélagos","sci":"Artibeus lituratus y otros","grupo":"huesped","krause":"biofonia","zona":"copa","lugar":"fuera","tipoSilueta":"murcielagos","tipoOnda":"bat_echo","tipoSonidoSintetizado":"murcielagos","archivoAudio":"","tipoDato":"Dato","icono":"bat","x":680,"y":175,"pos3d":[3.25,7.05,-1.15],"escala":1.1,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["noche"],"texto":"El murciélago frutero grande llega de noche a comer las infrutescencias y dispersa los frutos. Otras especies vuelan cerca de los árboles y los techos.","sonido":"Llamadas de ecolocalización llevadas a frecuencias audibles"},{"id":"insectos","nombre":"Abejas e insectos","sci":"Abejas angelita y otros","grupo":"huesped","krause":"biofonia","zona":"copa","lugar":"dentro","tipoSilueta":"insectos","tipoOnda":"air_sphere","tipoSonidoSintetizado":"insectos","archivoAudio":"","tipoDato":"Dato","icono":"bee","x":250,"y":128,"pos3d":[-2.65,7.15,1.48],"escala":0.74,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["dia"],"texto":"Las abejas visitan las flores del yarumo durante todo el año. Este árbol es macho y sus flores ofrecen polen. Juntos, los insectos de la copa suenan como una orquesta."},{"id":"rana","nombre":"Rana","sci":"Pristimantis achatinus","grupo":"transitorio","krause":"biofonia","zona":"suelo","lugar":"fuera","tipoSilueta":"rana","tipoOnda":"wet_flat","tipoSonidoSintetizado":"rana","archivoAudio":"","tipoDato":"Dato","icono":"frog","x":225,"y":545,"pos3d":[-2.9,0.55,1.9],"escala":0.82,"desde":1,"hasta":3,"pasado":false,"lluvias":true,"act":["atardecer","noche"],"texto":"Único anfibio registrado en la Sala Abierta. Canta entre las 5:30 y las 8:30 de la noche, sobre todo después de la lluvia, y escucha también por las patas.","sonido":"El canto en la vegetación húmeda"},{"id":"ardilla","nombre":"Ardilla de cola roja","sci":"Notosciurus granatensis","grupo":"transitorio","krause":"biofonia","zona":"tronco","lugar":"dentro","tipoSilueta":"ardilla","tipoOnda":"trunk_lines","tipoSonidoSintetizado":"ardilla","archivoAudio":"","tipoDato":"Dato","icono":"squirrel","x":470,"y":265,"pos3d":[1.55,4.95,-0.58],"escala":0.9,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia"],"texto":"Recorre el tronco y las ramas del yarumo."},{"id":"iguana","nombre":"Iguana","sci":"Iguana iguana","grupo":"transitorio","krause":"biofonia","zona":"tronco","lugar":"fuera","tipoSilueta":"iguana","tipoOnda":"trunk_lines","tipoSonidoSintetizado":"iguana","archivoAudio":"","tipoDato":"Dato","icono":"lizard","x":90,"y":420,"pos3d":[-3.45,2.85,-0.55],"escala":1.12,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["dia"],"texto":"Cruza desde el Jardín Botánico y pasa por el yarumo."},{"id":"golondrinas","nombre":"Golondrinas migratorias","sci":"Especie por identificar","grupo":"transitorio","krause":"biofonia","zona":"aire","lugar":"fuera","tipoSilueta":"golondrinas","tipoOnda":"air_sphere","tipoSonidoSintetizado":"golondrinas","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":720,"y":60,"pos3d":[5.1,8.9,-2],"escala":0.86,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["dia"],"texto":"Pasan por el valle en sus viajes entre el norte y el sur del continente."},{"id":"urania","nombre":"Polillas Urania","sci":"Urania sp.","grupo":"transitorio","krause":"biofonia","zona":"aire","lugar":"fuera","tipoSilueta":"urania","tipoOnda":"air_sphere","tipoSonidoSintetizado":"urania","archivoAudio":"","tipoDato":"Dato","icono":"moth","x":660,"y":300,"pos3d":[4.2,5.1,1.8],"escala":0.78,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["dia"],"texto":"Llegan dos veces al año en vuelos que atraviesan el valle."},{"id":"zarigueyas","nombre":"Zarigüeyas","sci":"Didelphis marsupialis","grupo":"transitorio","krause":"biofonia","zona":"tronco","lugar":"dentro","tipoSilueta":"zarigueyas","tipoOnda":"trunk_lines","tipoSonidoSintetizado":"zarigueyas","archivoAudio":"","tipoDato":"Relato","icono":"opossum","x":310,"y":345,"pos3d":[-1.42,3.65,0.72],"escala":1.06,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["atardecer","noche"],"texto":"Dispersoras de semillas que recorren el tronco y buscan los frutos del yarumo.","sonido":"Pasos suaves y crujidos nocturnos en la corteza"},{"id":"otras_aves","nombre":"Otras aves del parque","sci":"Mirla, colibríes y currucutú","grupo":"transitorio","krause":"biofonia","zona":"entorno","lugar":"fuera","tipoSilueta":"otras_aves","tipoOnda":"air_sphere","tipoSonidoSintetizado":"otras_aves","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":78,"y":145,"pos3d":[-5.35,7.8,2.1],"escala":1.04,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"Mirla y colibríes durante el día, y currucutú en la noche. Habitan el entorno alto alrededor del árbol.","sonido":"Canto de mirla, zumbido breve de colibrí y llamado nocturno del currucutú"},{"id":"aves_agua","nombre":"Aves de agua del parque","sci":"Martín pescador grande, reinita acuática y coquito","grupo":"transitorio","krause":"biofonia","zona":"agua","lugar":"fuera","tipoSilueta":"aves_agua","tipoOnda":"wet_flat","tipoSonidoSintetizado":"aves_agua","archivoAudio":"","tipoDato":"Dato","icono":"bird","x":610,"y":575,"pos3d":[3.25,-0.45,2.35],"escala":0.98,"desde":1,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia"],"texto":"Martín pescador grande, reinita acuática y coquito. Recorren el suelo húmedo y las cercanías del agua en el parque.","sonido":"Matraca del martín pescador y llamados breves junto al agua"},{"id":"charca","nombre":"Ranas de charca","sci":"Voces del humedal","grupo":"campo","krause":"biofonia","zona":"agua","lugar":"fuera","tipoSilueta":"charca","tipoOnda":"wet_flat","tipoSonidoSintetizado":"charca","archivoAudio":"","tipoDato":"Hipótesis","icono":"frog","x":105,"y":545,"pos3d":[-4.45,0.45,1.35],"escala":1.05,"desde":0,"hasta":3,"pasado":true,"lluvias":true,"act":["atardecer","noche"],"texto":"Si el humedal no se hubiera drenado, sus coros sonarían junto a las raíces."},{"id":"garzas","nombre":"Garzas y aves de agua","sci":"Voces del humedal","grupo":"campo","krause":"biofonia","zona":"agua","lugar":"fuera","tipoSilueta":"garzas","tipoOnda":"air_sphere","tipoSonidoSintetizado":"garzas","archivoAudio":"","tipoDato":"Hipótesis","icono":"bird","x":700,"y":470,"pos3d":[4.65,1.95,1.15],"escala":1.16,"desde":0,"hasta":3,"pasado":true,"lluvias":false,"act":["amanecer","dia"],"texto":"Garzas, ibis y aves migratorias se posarían y pescarían en el agua abierta."},{"id":"claro","nombre":"Hongos y bacterias","sci":"Lo que vendrá","grupo":"campo","krause":"geofonia","krauseNota":"categoría por confirmar","zona":"suelo","lugar":"dentro","tipoSilueta":"claro","tipoOnda":"subsoil_roots","tipoSonidoSintetizado":"claro","archivoAudio":"","tipoDato":"Hipótesis","icono":"fungus","x":520,"y":605,"pos3d":[1.85,-0.35,1.8],"escala":0.84,"desde":3,"hasta":3,"pasado":false,"lluvias":false,"act":["amanecer","dia","atardecer","noche"],"texto":"Descomponen la madera caída. La muerte del árbol se vuelve suelo y luz para otras especies."}],"RELACIONES":[{"de":"hormigas","a":"yarumo","canal":"madera","punto":"tronco","texto":"La marcha de miles de hormigas hace vibrar el tallo hueco."},{"de":"yarumo","a":"hormigas","canal":"madera","punto":"tronco","texto":"Las hormigas sienten por las patas cada temblor del árbol y salen a defenderlo."},{"de":"hongos","a":"yarumo","canal":"suelo","punto":"raiz","texto":"Los hongos llevan agua y nutrientes a las raíces finas."},{"de":"suelo","a":"yarumo","canal":"suelo","punto":"raiz","texto":"Lo que se arrastra, come y abre aire bajo tierra rodea las raíces."},{"de":"yarumo","a":"suelo","canal":"suelo","punto":"copa","texto":"Las hojas que caen todo el año alimentan la vida del suelo."},{"de":"agua","a":"yarumo","canal":"agua","punto":"raiz","texto":"El agua de abajo, el humedal que persiste, sostiene las raíces."},{"de":"lluvia","a":"yarumo","canal":"aire","punto":"copa","texto":"La lluvia golpea las hojas grandes y baja por las ramas hasta el suelo."},{"de":"lluvia","a":"hongos","canal":"agua","texto":"Con la lluvia los hongos asoman sobre el suelo."},{"de":"lluvia","a":"rana","canal":"agua","texto":"La lluvia despierta el canto de la rana."},{"de":"viento","a":"yarumo","canal":"aire","punto":"copa","texto":"El viento mueve la copa y hace rozar las hojas grandes."},{"de":"viento","a":"yarumo","canal":"madera","punto":"tronco","texto":"Las ráfagas empujan las ramas y hacen vibrar suavemente el tronco hueco."},{"de":"bichofue","a":"yarumo","canal":"aire","punto":"copa","texto":"El canto del bichofué posado en la copa llega a sus hojas."},{"de":"azulejo","a":"yarumo","canal":"aire","punto":"copa","texto":"Los trinos del azulejo recorren las ramas altas."},{"de":"yarumo","a":"azulejo","canal":"aire","punto":"copa","texto":"Los frutos del yarumo alimentan al azulejo, que lleva sus semillas lejos."},{"de":"yarumo","a":"siriri","canal":"aire","punto":"copa","texto":"La copa le ofrece percha y frutos al sirirí, que dispersa sus semillas."},{"de":"pigua","a":"rana","canal":"aire","texto":"El llamado de la rapaz anuncia peligro para ranas y roedores."},{"de":"yarumo","a":"murcielagos","canal":"ultra","punto":"copa","texto":"Los murciélagos se orientan con el eco de su voz en las hojas del yarumo."},{"de":"murcielagos","a":"yarumo","canal":"aire","punto":"copa","texto":"El murciélago frutero come las infrutescencias y dispersa los frutos."},{"de":"insectos","a":"yarumo","canal":"aire","punto":"copa","texto":"Las abejas zumban entre las flores y recogen su polen."},{"de":"suelo","a":"rana","canal":"suelo","texto":"La rana escucha por las patas las vibraciones del suelo."},{"de":"ardilla","a":"yarumo","canal":"madera","punto":"tronco","texto":"Los pasos de la ardilla por el tronco hacen vibrar la madera."},{"de":"iguana","a":"yarumo","canal":"madera","punto":"tronco","texto":"El peso de la iguana sobre las ramas llega al tronco."},{"de":"zarigueyas","a":"yarumo","canal":"madera","punto":"tronco","texto":"Al subir por el tronco en busca de frutos, las zarigüeyas hacen vibrar la madera."},{"de":"yarumo","a":"zarigueyas","canal":"aire","punto":"copa","texto":"Sus frutos alimentan a las zarigüeyas, que dispersan las semillas."},{"de":"golondrinas","a":"yarumo","canal":"aire","punto":"copa","texto":"El paso de las golondrinas une al yarumo con lugares lejanos del continente."},{"de":"urania","a":"yarumo","canal":"aire","punto":"copa","texto":"Dos veces al año las polillas Urania cruzan el valle y pasan junto a la copa."},{"de":"otras_aves","a":"yarumo","canal":"aire","punto":"copa","texto":"Mirlas, colibríes y el currucutú nocturno rodean la copa desde el entorno alto del parque."},{"de":"agua","a":"aves_agua","canal":"agua","texto":"La humedad y la cercanía del agua sostienen el paso del martín pescador, la reinita acuática y el coquito."},{"de":"aves_agua","a":"yarumo","canal":"aire","punto":"raiz","texto":"Sus llamados llegan desde el suelo húmedo hasta la base del árbol."},{"de":"charca","a":"yarumo","canal":"agua","punto":"raiz","pasado":true,"texto":"Coros de ranas de charca sonarían junto a sus raíces."},{"de":"garzas","a":"yarumo","canal":"aire","punto":"copa","pasado":true,"texto":"Garzas y aves migratorias pasarían sobre el agua abierta."},{"de":"agua","a":"charca","canal":"agua","pasado":true,"texto":"El agua estaría a la vista y las ranas tendrían dónde quedarse."},{"de":"claro","a":"yarumo","canal":"suelo","punto":"raiz","desde":3,"hasta":3,"texto":"Descomponen la madera y su caída abre un claro de luz."}],"MODOS":[{"id":"vida","n":"La vida del árbol"},{"id":"dia","n":"El día"},{"id":"anio","n":"El año"}],"ETAPAS":[{"anio":"hacia 2011","nombre":"Brota","texto":"Germina solo, bajo una palma, y crece rápido hacia la luz."},{"anio":"en su juventud","nombre":"Se reitera","texto":"Una poda corta su tronco. Desde el corte el árbol sigue creciendo y se divide en dos ejes."},{"anio":"2026","nombre":"Hoy","texto":"Tiene unos quince años y es macho. Sus dos ejes miden 8 m. Empieza a sonar Árboles Fónicos."},{"anio":"hacia 2041","nombre":"Vejez y claro","texto":"Un yarumo vive unos treinta años. Al caer abre un claro donde despiertan otras semillas."}],"MOMENTOS":[{"id":"amanecer","nombre":"Amanecer","hora":"5:30 a 7:00","texto":"El coro de aves llena la copa."},{"id":"dia","nombre":"Día","hora":"7:00 a 17:30","texto":"Abejas en las flores, hormigas dentro del tallo."},{"id":"atardecer","nombre":"Atardecer","hora":"17:30 a 20:30","texto":"La rana canta en la vegetación, sobre todo después de la lluvia."},{"id":"noche","nombre":"Noche","hora":"20:30 a 5:30","texto":"Los murciélagos llegan a comer los frutos y se orientan con sonidos que quedan fuera del oído humano."}],"TEMPORADAS":[{"id":"lluvias","nombre":"Lluvias","meses":"marzo a mayo y septiembre a noviembre","texto":"Los hongos fructifican, las ranas cantan más y se forman charcos que sirven a los anfibios."},{"id":"secas","nombre":"Menos lluvias","meses":"diciembre a febrero y junio a agosto","texto":"El suelo se seca y bajan los cantos de las ranas. El yarumo sigue floreciendo y dejando caer hojarasca."}],"KRAUSE":{"biofonia":{"n":"Biofonía","c":"#52b77a","t":"Voces de seres vivos no humanos"},"geofonia":{"n":"Geofonía","c":"#3fa7d6","t":"Agua, clima y suelo"},"antropofonia":{"n":"Antropofonía","c":"#e88b3d","t":"Sonidos de la ciudad y actividad humana"}},"GRUPOS":{"habitante":{"n":"Habitantes","t":"Viven en el árbol o en su suelo y dependen de él"},"huesped":{"n":"Huéspedes permanentes","t":"Vuelven a diario o todo el año por alimento, percha o refugio"},"transitorio":{"n":"Transitorios","t":"Pasan por el árbol en ciertos momentos del día, del año o del clima"},"campo":{"n":"Campo de relaciones","t":"El agua, el clima y la ciudad"},"centro":{"n":"Centro del espécimen","t":"El árbol donde se cruzan todas las escuchas","oculto":true}},"CANALES":{"madera":{"n":"Madera","c":"#d89b3c","t":"La vibración que recorre el tronco hueco"},"suelo":{"n":"Suelo","c":"#b87a52","t":"Lo que tiembla y se mueve bajo tierra"},"agua":{"n":"Agua","c":"#3fa7d6","t":"El agua que sostiene, despierta y lleva"},"aire":{"n":"Aire","c":"#54b67f","t":"Cantos, gritos, lluvia y viento"},"ultra":{"n":"Ultrasonido","c":"#9f82f0","t":"Voces más agudas que el oído humano"},"cuerpo":{"n":"Cuerpo","c":"#e0537d","t":"La escucha por los huesos y la piel"},"ruido":{"n":"Ruido","c":"#9da5a8","t":"Lo que tapa las otras voces"}},"VISTAS":[{"id":"completa","nombre":"Árbol completo","atajo":"1","position":[0.6,4.1,14.2],"target":[0,2.5,0]},{"id":"copa","nombre":"Copa","atajo":"2","position":[3.6,8.2,7.6],"target":[0.1,6.7,0]},{"id":"tronco","nombre":"Tronco hueco","atajo":"3","position":[1.35,1.85,5.2],"target":[0,1.35,0]},{"id":"raices","nombre":"Raíces y micelio","atajo":"4","position":[-3.2,-1.2,7.4],"target":[0,-1.6,0]},{"id":"agua","nombre":"Agua subterránea","atajo":"5","position":[1.4,-2.5,8.4],"target":[0,-2.8,0]}],"PUNTOS_YARUMO_3D":{"copa":[0,7.1,0],"tronco":[0,0.85,0.05],"raiz":[0,-0.75,0]},"TEXTOS":[{"t":"Dos ejes","p":"Pon la mano en el tronco, donde el yarumo se divide. Ahí hubo un corte. El árbol siguió creciendo desde ese lugar y ahora sube en dos direcciones. Recorre con los dedos la línea donde se separan.","vista":"tronco","focoSer":"yarumo","capa":"organico","camara":{"position":[0.95,1.25,3.65],"target":[0,0.78,0]}},{"t":"Escuchar con la piel","p":"Abraza el tronco y apoya la mejilla en la corteza. Espera. La madera vibra con el sonido de un humedal lejano. Deja que la vibración pase por tu pecho y tus brazos. Quizá algo en tu cuerpo ya conozca ese sonido.","vista":"tronco","focoSer":"yarumo","capa":"lidar"},{"t":"Adentro","p":"El tallo del yarumo es hueco. Dentro viven miles de hormigas que lo cuidan y se alimentan de él. Ellas escuchan con las patas, a través de la madera. Apoya el oído en el tronco y piensa en lo que ocurre ahí, a unos centímetros de ti.","vista":"tronco","focoSer":"hormigas","capa":"lidar"},{"t":"La noche","p":"Cuando el parque cierra, el yarumo sigue recibiendo visitas. Los murciélagos llegan a comer sus frutos y se orientan con cantos que quedan fuera del oído humano. A esa hora la rana canta entre las hojas. Imagina el árbol de noche, rodeado de esos sonidos.","vista":"copa","focoSer":"murcielagos","modo":"dia","momento":"noche"},{"t":"El agua que fue","p":"Este lugar fue parte de un humedal. Hubo lagunas, garzas y ranas donde hoy hay calles y edificios. El sonido que recorre el árbol viene de otro humedal de Antioquia. Escucha y recuerda un agua que hayas conocido. Esa memoria también forma parte de lo que puede volver.","vista":"agua","focoSer":"agua","pasado":true}],"RETRATO":[["Especie","Cecropia peltata L. (Urticaceae)"],["Sexo","Macho"],["Edad","Unos 15 años"],["Altura","8 m"],["Ejes","Dos, nacidos de una reiteración tras una poda"],["Particularidad","Único yarumo de dos ejes del parque, registrados como reiteraciones a y b"],["Origen","Árbol nativo"],["Diámetro de los ejes","19,3 cm y 14,8 cm a la altura del pecho"],["Altura del fuste","4 m"],["Ubicación","Sala Abierta, jardinera 1 · 1.500 m s. n. m."],["Estado de conservación","Preocupación menor (UICN)"]],"BLOQUES_IDENTIDAD":[{"titulo":"Biografía","items":[{"texto":"En 2012 crecía bajo una palma, en una Sala Abierta con más luz.","tipo":"Relato"},{"texto":"Probablemente germinó solo y alcanzó el dosel en unos tres años.","tipo":"Hipótesis"},{"texto":"Una poda lo hizo reiterarse y hoy son dos árboles en uno.","tipo":"Dato"}]},{"titulo":"Huellas humanas","items":[{"texto":"Los mediadores le hicieron cicatrices para ver salir a las hormigas. Ya no se hacen nuevas.","tipo":"Relato"},{"texto":"La ronda alrededor del yarumo es el punto de partida de la conversación en la mediación.","tipo":"Relato"},{"texto":"En el territorio hay lugares que llevan su nombre, Yarumal y Yarumito.","tipo":"Dato"}]},{"titulo":"Memoria del lugar","items":[{"texto":"El corredor del Parque Norte, el Jardín Botánico, Explora y las universidades fue un humedal hasta hace unos 40 a 50 años.","tipo":"Relato"},{"texto":"El lago del Parque Norte es la única laguna que sobrevive de ese sistema.","tipo":"Relato"},{"texto":"La Sala Abierta está bajo el nivel freático y se bombea agua para que no se inunde.","tipo":"Dato"}]},{"titulo":"Futuro","items":[{"texto":"Un yarumo vive unos 30 años. Este tiene unos 15 y está a la mitad de su vida.","tipo":"Dato"},{"texto":"Al caer abrirá un claro que dará paso a otras especies.","tipo":"Dato"},{"texto":"La memoria que recuerda el futuro orienta esta capa.","tipo":"Relato"}]}],"generatedAt":"2026-12-08T23:14:04.510Z"}</script>
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.174.0';
+    import { OrbitControls } from 'https://esm.sh/three@0.174.0/examples/jsm/controls/OrbitControls.js';
+
+    const DATA = JSON.parse(document.getElementById('yarumo-data').textContent);
+    const SER_MAP = Object.fromEntries(DATA.SERES.map(s => [s.id, s]));
+    const KRAUSE_COUNTS = {
+      biofonia: DATA.SERES.filter(s => s.krause === 'biofonia').length,
+      geofonia: DATA.SERES.filter(s => s.krause === 'geofonia').length,
+      antropofonia: DATA.SERES.filter(s => s.krause === 'antropofonia').length,
+    };
+
+    const state = {
+      selectedId: 'yarumo',
+      modo: 'vida',
+      etapa: 2,
+      momento: 'dia',
+      temporada: 'lluvias',
+      krause: 'todas',
+      canales: { madera:true, suelo:true, agua:true, aire:true, ultra:true, cuerpo:true, ruido:true },
+      pasado: false,
+      capa: 'organico',
+      soundEnabled: false,
+      reducedMotion: false,
+      filtersOpen: false,
+      mixerOpen: false,
+    };
+
+    function dbToGain(db) { return Math.pow(10, Math.max(-6, Math.min(6, db)) / 20); }
+    function fmtDb(db) { return (db > 0 ? '+' + db : String(db)) + ' dB'; }
+
+    // --- Spatialized 3D Web Audio Engine with per-being & per-layer GainNodes ---
+    let audioCtx = null, masterGain = null, noiseBuf = null, beds = null;
+    const beingGains = new Map();
+    const beingDb = {};
+    const layerDb = { wind: 0, rain: 0, water: 0 };
+    const soundingUntil = new Map();
+    const activeTimers = new Map();
+    const activeIds = new Set();
+    let impulse = 0, impulseAt = 0;
+
+    function ensureAudio() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.68;
+      masterGain.connect(audioCtx.destination);
+
+      const len = Math.floor(audioCtx.sampleRate * 3);
+      noiseBuf = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = noiseBuf.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.5;
+      }
+
+      const makeBed = (layerId, type, freq, pos) => {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuf; src.loop = true;
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = type; filt.frequency.value = freq;
+        const g = audioCtx.createGain(); g.gain.value = 0.0001;
+        const ug = audioCtx.createGain(); ug.gain.value = dbToGain(layerDb[layerId]);
+        const p = audioCtx.createPanner(); p.panningModel = 'HRTF'; p.setPosition(...pos);
+        src.connect(filt); filt.connect(g); g.connect(ug); ug.connect(p); p.connect(masterGain);
+        src.start();
+        return { gain: g, userGain: ug };
+      };
+      beds = {
+        wind: makeBed('wind', 'bandpass', 420, [-3.6, 7.15, -2.55]),
+        rain: makeBed('rain', 'highpass', 1800, [-1.8, 8.2, -0.6]),
+        water: makeBed('water', 'lowpass', 240, [0, -3.45, 0.85]),
+      };
+      updateAmbientBeds();
+      return audioCtx;
+    }
+
+    function updateAmbientBeds() {
+      if (!audioCtx || !beds) return;
+      const now = audioCtx.currentTime;
+      const on = state.soundEnabled ? 1 : 0.0001;
+      const isRainy = (state.modo === 'anio' && state.temporada === 'lluvias') || state.selectedId === 'lluvia';
+      beds.wind.gain.setTargetAtTime(on * (state.selectedId === 'viento' ? 0.16 : 0.06), now, 0.2);
+      beds.rain.gain.setTargetAtTime(on * (isRainy ? 0.11 : 0.006), now, 0.2);
+      beds.water.gain.setTargetAtTime(on * (state.pasado ? 0.14 : 0.05), now, 0.2);
+    }
+
+    function getBeingGainNode(id) {
+      let node = beingGains.get(id);
+      if (!node && audioCtx && masterGain) {
+        node = audioCtx.createGain();
+        node.gain.value = dbToGain(beingDb[id] ?? 0);
+        node.connect(masterGain);
+        beingGains.set(id, node);
+      }
+      return node;
+    }
+
+    function setBeingDb(id, db) {
+      beingDb[id] = db;
+      const node = beingGains.get(id);
+      if (node && audioCtx) node.gain.setTargetAtTime(dbToGain(db), audioCtx.currentTime, 0.03);
+    }
+
+    function setLayerDb(layer, db) {
+      layerDb[layer] = db;
+      if (beds && beds[layer] && audioCtx) {
+        beds[layer].userGain.gain.setTargetAtTime(dbToGain(db), audioCtx.currentTime, 0.04);
+      }
+    }
+
+    function playBeingSound(id) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const ser = SER_MAP[id] || SER_MAP.yarumo;
+      const panner = ctx.createPanner();
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = 3.2;
+      panner.setPosition(...ser.pos3d);
+      const now = ctx.currentTime + 0.01;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const baseMap = {
+        yarumo:110, hormigas:1250, hongos:86, suelo:340, agua:185, lluvia:1800, viento:320,
+        bichofue:1880, azulejo:3300, siriri:2950, pigua:1340, murcielagos:4600, insectos:220,
+        rana:510, ardilla:390, iguana:148, golondrinas:3100, urania:280, zarigueyas:195,
+        otras_aves:1320, aves_agua:1420, charca:275, garzas:310, claro:155
+      };
+      const f = baseMap[id] || 320;
+      osc.type = ['rana','charca','pigua','garzas','insectos'].includes(id) ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, f * (id === 'murcielagos' ? 0.45 : id === 'bichofue' ? 1.32 : 0.85)), now + 0.55);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+      const bGain = getBeingGainNode(id);
+      osc.connect(g); g.connect(panner); panner.connect(bGain);
+      osc.start(now); osc.stop(now + 0.68);
+      impulse = 1.0; impulseAt = performance.now();
+      soundingUntil.set(id, performance.now() + 1250);
+      if (activeTimers.has(id)) clearTimeout(activeTimers.get(id));
+      activeIds.add(id);
+      renderMixer();
+      activeTimers.set(id, setTimeout(() => {
+        activeTimers.delete(id);
+        activeIds.delete(id);
+        renderMixer();
+      }, 1500));
+    }
+
+    function getEnergy() {
+      return Math.min(1, impulse * Math.exp(-Math.max(0, performance.now() - impulseAt) / 600));
+    }
+
+    // --- Filtering helpers ---
+    function getEtapa() { return state.modo === 'vida' ? state.etapa : 2; }
+    function isSerVisible(s) {
+      const et = getEtapa();
+      if (s.pasado && !state.pasado) return false;
+      if (et < (s.desde ?? 0) || et > (s.hasta ?? 3)) return false;
+      if (state.modo === 'dia' && !(s.act || []).includes(state.momento)) return false;
+      if (state.modo === 'anio' && state.temporada === 'secas' && s.lluvias) return false;
+      if (state.krause !== 'todas' && s.krause !== state.krause) return false;
+      return true;
+    }
+
+    // --- Moods for Momentos del día & Temporadas ---
+    const MOODS = {
+      vida:      { bg:'#0f1d17', fog:'#152620', fogD:0.030, sun:'#d7e8d4', sunI:2.25, hemi:'#7ca38c', hemiI:1.15 },
+      amanecer:  { bg:'#271c22', fog:'#4a332d', fogD:0.035, sun:'#f7b988', sunI:2.55, hemi:'#cf9884', hemiI:1.20 },
+      dia:       { bg:'#1a3029', fog:'#2d4d42', fogD:0.028, sun:'#f3f4e4', sunI:2.75, hemi:'#9bc2ac', hemiI:1.38 },
+      atardecer: { bg:'#261816', fog:'#5a3524', fogD:0.035, sun:'#f59a63', sunI:2.40, hemi:'#cc8864', hemiI:1.08 },
+      noche:     { bg:'#070d14', fog:'#0c1824', fogD:0.038, sun:'#7ea3d4', sunI:1.15, hemi:'#3a5472', hemiI:0.72 },
+      lluvias:   { bg:'#0e1c1a', fog:'#182f2d', fogD:0.036, sun:'#bdd4cf', sunI:1.75, hemi:'#7ba19c', hemiI:1.08 },
+      secas:     { bg:'#1b2218', fog:'#323b28', fogD:0.028, sun:'#f4dfaa', sunI:2.70, hemi:'#b0b88f', hemiI:1.26 },
+    };
+    function getCurrentMood() {
+      if (state.modo === 'dia') return MOODS[state.momento] || MOODS.dia;
+      if (state.modo === 'anio') return MOODS[state.temporada] || MOODS.lluvias;
+      return MOODS.vida;
+    }
+
+    // --- Thin single-line silhouette texture (40% smaller plane 0.83x0.83) ---
+    function makeThinSilhouetteTex() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2.6; g.lineCap = 'round';
+      g.beginPath(); g.arc(64, 64, 34, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(64, 64, 18, 0, Math.PI * 2); g.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    // --- Three.js 3D Scene ---
+    const stage = document.getElementById('stage');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    stage.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0f1d17');
+    const fog = new THREE.FogExp2('#152620', 0.03);
+    scene.fog = fog;
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.15, 140);
+    camera.position.set(0.6, 4.1, 14.2);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 2.5, 0);
+    controls.enableDamping = true;
+
+    const hemi = new THREE.HemisphereLight('#7ca38c', '#2c2018', 1.15);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight('#d7e8d4', 2.25);
+    sun.position.set(7, 13, 8);
+    scene.add(sun);
+
+    // Stars for night moment
+    const starPos = new Float32Array(180 * 3);
+    for (let i = 0; i < 180; i++) {
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.random() * Math.PI * 0.42;
+      const r = 42;
+      starPos[i*3] = Math.cos(th) * Math.sin(ph) * r;
+      starPos[i*3+1] = Math.cos(ph) * r + 4;
+      starPos[i*3+2] = Math.sin(th) * Math.sin(ph) * r;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color:'#d8e6ff', size:0.35, transparent:true, opacity:0, depthWrite:false });
+    const starPoints = new THREE.Points(starGeo, starMat);
+    starPoints.visible = false;
+    scene.add(starPoints);
+
+    // Two-axis Yarumo trunk & fuller organic canopy (0.94) + roots + groundwater
+    const treeGroup = new THREE.Group();
+    const barkMat = new THREE.MeshStandardMaterial({ color: '#7c7568', roughness: 0.88, transparent: true, opacity: 1 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#5f9468', roughness: 0.58, transparent: true, opacity: 0.94, side: THREE.DoubleSide });
+    function addTube(pts, r) {
+      treeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, r, 10, false), barkMat));
+    }
+    addTube([new THREE.Vector3(0,-0.2,0), new THREE.Vector3(0,0.52,0)], 0.31);
+    addTube([new THREE.Vector3(-0.08,0.46,0), new THREE.Vector3(-0.55,2.4,0.12), new THREE.Vector3(-1.02,5.6,0.04), new THREE.Vector3(-0.98,7.65,-0.1)], 0.16);
+    addTube([new THREE.Vector3(0.08,0.46,0), new THREE.Vector3(0.55,2.4,-0.08), new THREE.Vector3(1.06,5.6,0.08), new THREE.Vector3(1.02,7.65,0.16)], 0.13);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r = 1.2 + (i % 3) * 0.72;
+      const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.62, 9), leafMat);
+      leaf.position.set(Math.cos(a) * r, 6.8 + (i % 4) * 0.48, Math.sin(a) * r);
+      leaf.rotation.x = -Math.PI * 0.45 + (i % 3) * 0.15;
+      treeGroup.add(leaf);
+    }
+    const rootMat = new THREE.MeshStandardMaterial({ color: '#8a6c50', roughness: 0.9, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.05, 0),
+        new THREE.Vector3(Math.cos(a)*1.3, -0.85, Math.sin(a)*1.3),
+        new THREE.Vector3(Math.cos(a)*2.6, -2.1, Math.sin(a)*2.6),
+      ]), 14, 0.08, 6, false);
+      treeGroup.add(new THREE.Mesh(g, rootMat));
+    }
+    scene.add(treeGroup);
+
+    const waterMat = new THREE.MeshBasicMaterial({ color: '#358fb3', transparent: true, opacity: 0.34, side: THREE.DoubleSide });
+    const waterMesh = new THREE.Mesh(new THREE.CircleGeometry(14, 48).rotateX(-Math.PI/2), waterMat);
+    waterMesh.position.y = -3.35;
+    scene.add(waterMesh);
+
+    const nodes = new Map();
+    const pickables = [];
+    const sphereGeo = new THREE.SphereGeometry(0.24, 18, 14);
+    const silGeo = new THREE.PlaneGeometry(0.83, 0.83);
+    const silTex = makeThinSilhouetteTex();
+    for (const s of DATA.SERES) {
+      const col = DATA.KRAUSE[s.krause].c;
+      const group = new THREE.Group();
+      group.position.set(...s.pos3d);
+      const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(sphereGeo, mat);
+      mesh.userData = { serId: s.id };
+      group.add(mesh);
+      const silMat = new THREE.MeshBasicMaterial({ map: silTex, color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const sil = new THREE.Mesh(silGeo, silMat);
+      sil.visible = false;
+      group.add(sil);
+      scene.add(group);
+      nodes.set(s.id, { ser: s, group, mesh, mat, sil, silMat, morph: 0 });
+      pickables.push(mesh);
+    }
+
+    const waveGeo = new THREE.RingGeometry(0.94, 1.0, 48);
+    const waveMat = new THREE.MeshBasicMaterial({ color: '#52b77a', transparent: true, opacity: 0, side: THREE.DoubleSide });
+    const waveMesh = new THREE.Mesh(waveGeo, waveMat);
+    waveMesh.visible = false;
+    scene.add(waveMesh);
+
+    const lines = DATA.RELACIONES.map(r => {
+      const pA = r.de === 'yarumo' && r.punto ? DATA.PUNTOS_YARUMO_3D[r.punto] : SER_MAP[r.de].pos3d;
+      const pB = r.a === 'yarumo' && r.punto ? DATA.PUNTOS_YARUMO_3D[r.punto] : SER_MAP[r.a].pos3d;
+      const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
+      const mid = a.clone().lerp(b, 0.5); mid.y += 0.65;
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      const mat = new THREE.LineBasicMaterial({ color: DATA.CANALES[r.canal].c, transparent: true, opacity: 0.16 });
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(18)), mat);
+      scene.add(line);
+      return { rel: r, line, mat };
+    });
+
+    const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+    renderer.domElement.addEventListener('click', e => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(pickables).find(h => h.object.parent.visible);
+      if (hit) selectBeing(hit.object.userData.serId, true);
+      else { state.selectedId = ''; soundingUntil.clear(); renderUI(); }
+    });
+
+    function selectBeing(id, triggerSound = true) {
+      state.selectedId = id;
+      if (triggerSound) {
+        state.soundEnabled = true;
+        playBeingSound(id);
+        updateAmbientBeds();
+      }
+      renderUI();
+    }
+
+    function renderMixer() {
+      const panel = document.getElementById('mixer-panel');
+      panel.classList.toggle('open', state.mixerOpen);
+      if (!state.mixerOpen) return;
+      const sounding = Array.from(activeIds).map(id => SER_MAP[id]).filter(Boolean);
+      const layers = [
+        { id:'wind', label:'Viento' },
+        { id:'rain', label:'Lluvia' },
+        { id:'water', label:'Agua subterránea' },
+      ];
+      panel.innerHTML = `
+        <div class="row"><b>Mezcla (−6 a +6 dB)</b><button class="btn" id="close-mix">Cerrar</button></div>
+        <div class="grid2">
+          <div>
+            <div class="mono" style="font-size:10px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Seres sonando (${sounding.length})</div>
+            ${sounding.map(s => {
+              const db = beingDb[s.id] ?? 0;
+              return `<div class="mix-row"><span><span class="dot" style="background:${DATA.KRAUSE[s.krause].c};margin-right:6px"></span>${s.nombre}</span><span style="display:flex;align-items:center;gap:6px"><input type="range" min="-6" max="6" step="1" value="${db}" data-mix-being="${s.id}" style="width:92px" /><span class="mono" style="width:42px;text-align:right">${fmtDb(db)}</span></span></div>`;
+            }).join('') || '<div style="font-size:12px;color:var(--muted)">Activa el sonido o toca un ser para ajustar su volumen.</div>'}
+          </div>
+          <div>
+            <div class="mono" style="font-size:10px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Capas de fondo</div>
+            ${layers.map(l => {
+              const db = layerDb[l.id] ?? 0;
+              return `<div class="mix-row"><span><span class="dot" style="background:#3fa7d6;margin-right:6px"></span>${l.label}</span><span style="display:flex;align-items:center;gap:6px"><input type="range" min="-6" max="6" step="1" value="${db}" data-mix-layer="${l.id}" style="width:92px" /><span class="mono" style="width:42px;text-align:right">${fmtDb(db)}</span></span></div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('close-mix').onclick = () => { state.mixerOpen = false; renderUI(); };
+      panel.querySelectorAll('[data-mix-being]').forEach(inp => inp.oninput = () => {
+        const v = Number(inp.value); setBeingDb(inp.dataset.mixBeing, v);
+        inp.nextElementSibling.textContent = fmtDb(v);
+      });
+      panel.querySelectorAll('[data-mix-layer]').forEach(inp => inp.oninput = () => {
+        const v = Number(inp.value); setLayerDb(inp.dataset.mixLayer, v);
+        inp.nextElementSibling.textContent = fmtDb(v);
+      });
+    }
+
+    function renderFilters() {
+      const panel = document.getElementById('filters-panel');
+      panel.classList.toggle('open', state.filtersOpen);
+      if (!state.filtersOpen) return;
+      panel.innerHTML = `
+        <div class="row"><b>Filtros</b><button class="btn" id="close-flt">Cerrar</button></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${Object.entries(DATA.CANALES).map(([c, info]) =>
+            `<button class="btn ${state.canales[c]?'active':''}" data-canal="${c}"><span class="dot" style="background:${info.c};margin-right:5px"></span>${info.n}</button>`
+          ).join('')}
+        </div>
+        <div class="row" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.08)">
+          <span style="font-size:12px;color:var(--muted)">Movimiento de la escena</span>
+          <button class="btn ${state.reducedMotion?'active':''}" id="btn-rm">${state.reducedMotion ? 'Movimiento reducido: activo' : 'Movimiento reducido'}</button>
+        </div>
+      `;
+      document.getElementById('close-flt').onclick = () => { state.filtersOpen = false; renderUI(); };
+      document.getElementById('btn-rm').onclick = () => { state.reducedMotion = !state.reducedMotion; renderUI(); };
+      panel.querySelectorAll('[data-canal]').forEach(b => b.onclick = () => {
+        state.canales[b.dataset.canal] = !state.canales[b.dataset.canal];
+        renderUI();
+      });
+    }
+
+    function renderUI() {
+      document.getElementById('btn-lidar').classList.toggle('active', state.capa === 'lidar');
+      document.getElementById('btn-lidar').textContent = state.capa === 'lidar' ? 'LiDAR · Adentro' : 'Ver adentro (LiDAR)';
+      document.getElementById('btn-pasado').classList.toggle('active', state.pasado);
+      document.getElementById('btn-sound').classList.toggle('active', state.soundEnabled);
+      document.getElementById('btn-sound').textContent = state.soundEnabled ? 'Escuchando' : 'Activar sonido';
+
+      barkMat.opacity = state.capa === 'lidar' ? 0.22 : 1.0;
+      leafMat.opacity = state.capa === 'lidar' ? 0.26 : 0.94;
+      rootMat.opacity = state.capa === 'lidar' ? 0.28 : 0.9;
+
+      for (const [id, n] of nodes) {
+        n.group.visible = isSerVisible(n.ser) || id === state.selectedId;
+        n.mesh.scale.setScalar(id === state.selectedId ? 1.38 : 1.0);
+      }
+      for (const l of lines) {
+        const vis = state.canales[l.rel.canal] && (!l.rel.pasado || state.pasado) && nodes.get(l.rel.de)?.group.visible && nodes.get(l.rel.a)?.group.visible;
+        const conn = vis && (l.rel.de === state.selectedId || l.rel.a === state.selectedId);
+        l.line.visible = Boolean(vis);
+        l.mat.opacity = conn ? 0.65 : 0.14;
+      }
+
+      // Dynamic category counts from SERES (keeps Antropofonía visible)
+      const leg = document.getElementById('legend');
+      leg.innerHTML = '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)">Categorías</div>' +
+        Object.entries(DATA.KRAUSE).map(([k, info]) =>
+          `<button class="${state.krause===k?'active':''}" data-k="${k}"><span class="dot" style="background:${info.c}"></span>${info.n} <b>${KRAUSE_COUNTS[k]}</b></button>`
+        ).join('') +
+        (state.krause !== 'todas' ? `<button data-k="todas" style="color:var(--muted)">Mostrar todas (${DATA.SERES.length})</button>` : '');
+      leg.querySelectorAll('button').forEach(b => b.onclick = () => { state.krause = b.dataset.k; renderUI(); });
+
+      // Drawer with -6..+6 dB slider next to Sentir el sonido
+      const ser = SER_MAP[state.selectedId] || SER_MAP.yarumo;
+      const db = beingDb[ser.id] ?? 0;
+      const incoming = DATA.RELACIONES.filter(r => r.a === ser.id && state.canales[r.canal] && (!r.pasado || state.pasado));
+      const outgoing = DATA.RELACIONES.filter(r => r.de === ser.id && state.canales[r.canal] && (!r.pasado || state.pasado));
+      const drawer = document.getElementById('drawer');
+      drawer.innerHTML = `
+        <div class="mono" style="font-size:10px;text-transform:uppercase;color:${DATA.KRAUSE[ser.krause].c}">
+          ${DATA.KRAUSE[ser.krause].n}${ser.krauseNota ? ' (' + ser.krauseNota + ')' : ''} · ${DATA.GRUPOS[ser.grupo].n}
+        </div>
+        <div>
+          <div class="serif" style="font-size:26px;font-weight:600;line-height:1.1">${ser.nombre}</div>
+          <div style="font-size:12px;font-style:italic;color:var(--muted)">${ser.sci}</div>
+        </div>
+        <p style="margin:0;font-size:13px;line-height:1.55;color:#dbe9e0">${ser.texto}</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <button class="btn active" id="btn-feel-sound">Sentir el sonido</button>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)" class="mono">
+            <input type="range" id="drawer-gain" min="-6" max="6" step="1" value="${db}" style="width:74px" />
+            <span id="drawer-gain-val" style="width:38px;text-align:right">${fmtDb(db)}</span>
+          </label>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">${ser.sonido ? ser.sonido + '. Síntesis sonora espacializada 3D.' : 'Síntesis sonora espacializada 3D.'}</div>
+        <div style="margin-top:4px;font-size:11px;text-transform:uppercase;color:var(--muted)">Percibe · ${incoming.length}</div>
+        ${incoming.map(r => `<button class="rel-btn" data-id="${r.de}"><b>${SER_MAP[r.de].nombre}</b> · ${r.texto}</button>`).join('') || '<div style="font-size:12px;color:var(--muted)">En este momento no hay escuchas hacia este ser.</div>'}
+        <div style="margin-top:4px;font-size:11px;text-transform:uppercase;color:var(--muted)">Es percibido · ${outgoing.length}</div>
+        ${outgoing.map(r => `<button class="rel-btn" data-id="${r.a}"><b>${SER_MAP[r.a].nombre}</b> · ${r.texto}</button>`).join('') || '<div style="font-size:12px;color:var(--muted)">En este momento no hay escuchas desde este ser.</div>'}
+      `;
+      document.getElementById('btn-feel-sound').onclick = () => selectBeing(ser.id, true);
+      const dGain = document.getElementById('drawer-gain');
+      dGain.oninput = () => {
+        const v = Number(dGain.value);
+        setBeingDb(ser.id, v);
+        document.getElementById('drawer-gain-val').textContent = fmtDb(v);
+        renderMixer();
+      };
+      drawer.querySelectorAll('.rel-btn').forEach(b => b.onclick = () => selectBeing(b.dataset.id, true));
+
+      // Dock with Filtros & Mezcla
+      const dock = document.getElementById('dock');
+      const stepsHtml = state.modo === 'vida'
+        ? DATA.ETAPAS.map((e, i) => `<button class="btn ${state.etapa===i?'active':''}" data-step="${i}">${e.nombre} <span style="opacity:.65">${e.anio}</span></button>`).join('')
+        : state.modo === 'dia'
+        ? DATA.MOMENTOS.map(m => `<button class="btn ${state.momento===m.id?'active':''}" data-step="${m.id}">${m.nombre} <span style="opacity:.65">${m.hora}</span></button>`).join('')
+        : DATA.TEMPORADAS.map(t => `<button class="btn ${state.temporada===t.id?'active':''}" data-step="${t.id}">${t.nombre}</button>`).join('');
+      const narration = state.modo === 'vida' ? DATA.ETAPAS[state.etapa].texto
+        : state.modo === 'dia' ? DATA.MOMENTOS.find(m => m.id === state.momento).texto
+        : DATA.TEMPORADAS.find(t => t.id === state.temporada).texto;
+
+      dock.innerHTML = `
+        <div class="row">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${DATA.MODOS.map(m => `<button class="btn ${state.modo===m.id?'active':''}" data-modo="${m.id}">${m.n}</button>`).join('')}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${DATA.VISTAS.map(v => `<button class="btn" data-vista="${v.id}">${v.nombre}</button>`).join('')}
+            <button class="btn ${state.filtersOpen?'active':''}" id="btn-filters">Filtros</button>
+            <button class="btn ${state.mixerOpen?'active':''}" id="btn-mixer">Mezcla</button>
+          </div>
+        </div>
+        <div class="row">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${stepsHtml}</div>
+          <div style="font-size:12px;color:var(--muted)">${narration}</div>
+        </div>
+      `;
+      dock.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { state.modo = b.dataset.modo; updateAmbientBeds(); renderUI(); });
+      dock.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+        if (state.modo === 'vida') state.etapa = Number(b.dataset.step);
+        else if (state.modo === 'dia') state.momento = b.dataset.step;
+        else state.temporada = b.dataset.step;
+        updateAmbientBeds();
+        renderUI();
+      });
+      dock.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => {
+        const v = DATA.VISTAS.find(x => x.id === b.dataset.vista);
+        if (v) { camera.position.set(...v.position); controls.target.set(...v.target); }
+      });
+      document.getElementById('btn-filters').onclick = () => { state.filtersOpen = !state.filtersOpen; if (state.filtersOpen) state.mixerOpen = false; renderUI(); };
+      document.getElementById('btn-mixer').onclick = () => { state.mixerOpen = !state.mixerOpen; if (state.mixerOpen) state.filtersOpen = false; renderUI(); };
+
+      renderFilters();
+      renderMixer();
+    }
+
+    document.getElementById('btn-lidar').onclick = () => { state.capa = state.capa === 'lidar' ? 'organico' : 'lidar'; renderUI(); };
+    document.getElementById('btn-pasado').onclick = () => { state.pasado = !state.pasado; updateAmbientBeds(); renderUI(); };
+    document.getElementById('btn-sound').onclick = () => {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled) playBeingSound(state.selectedId || 'yarumo');
+      else { soundingUntil.clear(); activeIds.clear(); }
+      updateAmbientBeds();
+      renderUI();
+    };
+
+    const modalBg = document.getElementById('modal-bg');
+    document.getElementById('btn-editorial').onclick = () => {
+      const body = document.getElementById('modal-body');
+      body.innerHTML = `
+        <p>El espécimen expandido es el modo en que un ser se expande, se entrelaza y teje la vida, construyendo un nicho biológico de múltiple escala de forma interdependiente. Quien abraza el árbol forma parte del espécimen.</p>
+        <table>${DATA.RETRATO.map(([k,v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
+        <h3 class="serif" style="font-size:20px;margin:16px 0 6px">Escuchar el yarumo</h3>
+        ${DATA.TEXTOS.map((t,i) => `<div style="margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px"><b>0${i+1} · ${t.t}</b><p style="margin:6px 0 0">${t.p}</p></div>`).join('')}
+        <p style="font-size:12px;color:var(--muted);margin-top:14px">Árboles Fónicos · Leonel Vásquez · Residencia Inteligencia Natural, Parque Explora y Área Metropolitana del Valle de Aburrá, 2026.</p>
+      `;
+      modalBg.classList.add('open');
+    };
+    document.getElementById('btn-close-modal').onclick = () => modalBg.classList.remove('open');
+
+    const labelsDiv = document.getElementById('labels');
+    const labelEls = new Map();
+    for (const [id, n] of nodes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'node-label';
+      btn.textContent = n.ser.nombre;
+      btn.style.left = '0px'; btn.style.top = '0px'; btn.style.display = 'none';
+      btn.onclick = () => selectBeing(id, true);
+      labelsDiv.appendChild(btn);
+      labelEls.set(id, btn);
+    }
+
+    const tmp = new THREE.Vector3(), fwd = new THREE.Vector3(), colTmp = new THREE.Color();
+    let last = performance.now(), elapsed = 0;
+    function tick() {
+      requestAnimationFrame(tick);
+      const now = performance.now();
+      const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      const motionFactor = state.reducedMotion ? 0.5 : 1.0;
+      elapsed += dt;
+      controls.update();
+
+      // Atmospheric transition following modo & momento (background, fog, lights, stars)
+      const mood = getCurrentMood();
+      const rate = 1 - Math.exp(-2.8 * dt);
+      scene.background.lerp(colTmp.set(mood.bg), rate);
+      fog.color.lerp(colTmp.set(mood.fog), rate);
+      fog.density += (mood.fogD - fog.density) * rate;
+      sun.color.lerp(colTmp.set(mood.sun), rate);
+      sun.intensity += (mood.sunI - sun.intensity) * rate;
+      hemi.color.lerp(colTmp.set(mood.hemi), rate);
+      hemi.intensity += (mood.hemiI - hemi.intensity) * rate;
+      const isNight = state.modo === 'dia' && state.momento === 'noche';
+      starMat.opacity += ((isNight ? 0.85 : 0) - starMat.opacity) * rate;
+      starPoints.visible = starMat.opacity > 0.01;
+      treeGroup.rotation.z = Math.sin(elapsed * 0.42) * 0.009 * motionFactor;
+
+      const targetY = state.pasado ? 0.06 : -3.35;
+      waterMesh.position.y += (targetY - waterMesh.position.y) * (1 - Math.exp(-3 * dt));
+
+      if (audioCtx && state.soundEnabled) {
+        camera.getWorldDirection(fwd);
+        audioCtx.listener.setPosition(camera.position.x, camera.position.y, camera.position.z);
+        audioCtx.listener.setOrientation(fwd.x, fwd.y, fwd.z, camera.up.x, camera.up.y, camera.up.z);
+      }
+
+      // Per-being silhouette fade (7.0 damping, 0.05 threshold)
+      for (const [id, n] of nodes) {
+        const isSounding = (soundingUntil.get(id) ?? 0) > now;
+        const target = isSounding ? 1 : 0;
+        const k = isSounding ? 8.5 : 7.0;
+        n.morph += (target - n.morph) * (1 - Math.exp(-k * dt));
+        if (!isSounding && n.morph < 0.05) n.morph = 0;
+        if (n.morph > 0.05 && n.group.visible) {
+          n.sil.visible = true;
+          n.sil.lookAt(camera.position);
+          n.silMat.opacity = n.morph * 0.9;
+        } else {
+          n.sil.visible = false;
+          n.silMat.opacity = 0;
+        }
+      }
+
+      // Waves updated every frame (fade out cleanly when no being is selected)
+      const energy = getEnergy();
+      const selNode = state.selectedId ? nodes.get(state.selectedId) : null;
+      const selSounding = Boolean(selNode && (soundingUntil.get(state.selectedId) ?? 0) > now);
+      if (selNode && selNode.group.visible && selSounding && energy > 0.03) {
+        waveMesh.visible = true;
+        waveMesh.position.copy(selNode.group.position);
+        waveMesh.lookAt(camera.position);
+        waveMesh.scale.setScalar(0.35 + (1 - energy) * 1.6);
+        waveMat.color.set(DATA.KRAUSE[selNode.ser.krause].c);
+        waveMat.opacity = energy * 0.45;
+      } else {
+        waveMat.opacity += (0 - waveMat.opacity) * (1 - Math.exp(-7 * dt));
+        if (waveMat.opacity < 0.02) { waveMat.opacity = 0; waveMesh.visible = false; }
+      }
+
+      renderer.render(scene, camera);
+
+      for (const [id, n] of nodes) {
+        const btn = labelEls.get(id);
+        if (!btn) continue;
+        if (!n.group.visible) { btn.style.display = 'none'; continue; }
+        tmp.copy(n.group.position); tmp.y += 0.4; tmp.project(camera);
+        if (tmp.z > 1) { btn.style.display = 'none'; continue; }
+        const x = Math.round((tmp.x * 0.5 + 0.5) * window.innerWidth);
+        const y = Math.round((-tmp.y * 0.5 + 0.5) * window.innerHeight);
+        btn.style.display = '';
+        btn.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-125%)`;
+        btn.classList.toggle('sel', id === state.selectedId);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderUI();
+    tick();
+  </script>
+</body>
+</html>
